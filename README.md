@@ -179,6 +179,10 @@ mean, as it verifiably is from mid-2017 to April 2018.
 - AEP for Rayleigh wind speed distributions (mean 6, 7, 8 m/s), curve extended at its last value to cut-out
   (IEC "AEP-extrapolated"), compared with the same AEP from the MM92 catalogue curve.
 
+Density, normalisation, binning, the completeness check and the AEP are computed by
+[res-asset-kpi](https://github.com/kwwaleszczynski-del/res-asset-kpi) (`res_asset_kpi.wind`), the KPI library
+extracted from this and five related projects.
+
 ### Underperformance: two references
 
 | | own power curve (`index_curve`) | neighbours (`index_nb`) |
@@ -247,7 +251,7 @@ src/wind_power_curve/
   zenodo.py       download from Zenodo with checksum verification
   scada.py        Greenbyte CSV parser (10-minute data + status logs), Parquet cache, turbine metadata
   cleaning.py     consistent wind speed, record classification (stops, curtailment, icing, sensor faults)
-  power_curve.py  air density, IEC normalisation and binning, AEP, MM92 catalogue curve
+  power_curve.py  MM92 catalogue curve; density, binning and AEP from res-asset-kpi
   performance.py  reference curves, neighbour models, performance indices, episodes, yaw, lost energy
   pipeline.py     glue: raw records -> analysis-ready frame
   plots.py        charts

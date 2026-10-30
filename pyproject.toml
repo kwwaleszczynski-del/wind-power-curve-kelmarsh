@@ -7,7 +7,7 @@ name = "wind-power-curve-kelmarsh"
 version = "0.1.0"
 description = "Wind turbine power curves (IEC 61400-12-1 binning) and underperformance detection on open Kelmarsh wind farm SCADA data."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "numpy>=1.26",
@@ -16,6 +16,7 @@ dependencies = [
     "scipy>=1.11",
     "requests>=2.31",
     "matplotlib>=3.8",
+    "res-asset-kpi>=0.1,<0.2",
 ]
 
 [project.optional-dependencies]
