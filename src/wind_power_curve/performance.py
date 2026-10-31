@@ -200,6 +200,11 @@ def yaw_misalignment(df: pd.DataFrame, ws_range=(5.0, 10.0), vane_lim: float = 1
     angle where the turbine produces most; with a perfectly aligned vane that is 0 deg, so theta estimates the
     static offset. Normalising by the turbine's own anemometer instead gives a large spurious offset, because
     the nacelle anemometer reading itself depends on the inflow angle. 5-95 % interval: bootstrap over days.
+
+    The turbine runs around the median vane reading, not exactly at 0, so its misalignment from the orientation
+    of maximum power is ``misalignment_deg = offset_deg - median_vane``. The vane reads wind direction minus
+    nacelle position, so this is the nacelle position where it runs minus the one of maximum power, the sign
+    convention of wind-wake-aware-verification.
     """
     rng = np.random.default_rng(seed)
     sel = (df["state"].eq("normal") & df["ws_n"].between(*ws_range) & df["vane"].abs().le(vane_lim)
@@ -229,7 +234,8 @@ def yaw_misalignment(df: pd.DataFrame, ws_range=(5.0, 10.0), vane_lim: float = 1
                  (np.concatenate([days[k] for k in rng.integers(0, len(days), len(days))]) for _ in range(n_boot))]
         rows.append({"turbine": turbine, "year": year, "offset_deg": offset,
                      "p05": np.nanpercentile(boots, 5), "p95": np.nanpercentile(boots, 95),
-                     "loss_pct": 100 * loss, "records": len(g)})
+                     "loss_pct": 100 * loss, "records": len(g), "median_vane": np.median(x),
+                     "misalignment_deg": offset - np.median(x)})
     return pd.DataFrame(rows).set_index(["turbine", "year"])
 
 

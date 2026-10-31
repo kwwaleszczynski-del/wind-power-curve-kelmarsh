@@ -3,8 +3,9 @@
 ![tests](https://github.com/kwwaleszczynski-del/wind-power-curve-kelmarsh/actions/workflows/ci.yml/badge.svg)
 
 Performance analysis of the **Kelmarsh wind farm** (UK, 6 x Senvion MM92, 12.3 MW) from its open 10-minute SCADA
-data, 2016-2021: data cleaning with the turbines' own event logs, **power curves following IEC 61400-12-1**
-(air density normalisation, method of bins, AEP), comparison of the six turbines with each other and with the
+data, 2016-2021: data cleaning with the turbines' own event logs, **power curves with IEC 61400-12-1 binning on
+nacelle anemometry** (air density normalisation, method of bins, AEP; not a conforming power performance test,
+which needs a met mast or a nacelle transfer function), comparison of the six turbines with each other and with the
 manufacturer's catalogue curve, **underperformance tracking** against two independent references, **static yaw
 misalignment** from the nacelle vane, and an estimate of the **energy lost** to downtime, grid stops and
 curtailment.
@@ -22,8 +23,9 @@ curtailment.
   confirms nothing changed.
 - **Power curves** measured on the nacelle anemometers give 2-4 % more AEP than the MM92 catalogue curve on five
   turbines and the same on T1, the usual optimism of nacelle anemometry rather than better turbines.
-- **Static yaw misalignment** is small: T3 +1.2°, T5 -2.4°, T6 +0.5° with tight intervals; T1, T2 and T4 point to
-  -5° to -6° but are poorly determined. Estimated cost: at most 0.35 % of partial-load energy.
+- **Static yaw misalignment** is small: vane offsets T3 +1.2°, T5 -2.4°, T6 +0.5° with tight intervals; T1, T2
+  and T4 point to -5° to -6° but are poorly determined. Estimated cost: at most 0.35 % of partial-load energy. A
+  second method, against the neighbours' nacelle positions, agrees on T3 and T6 only (section 5).
 - **Lost energy: 3.1 GWh, 1.7 % of potential production** (energy-based availability 98.3 %), 93 % of it
   downtime. T6 and T5 lose most (3.0 % and 2.6 %), largely through long stops in 2021, the worst year
   (availability 95.8 %).
@@ -109,13 +111,27 @@ relative to the farm, i.e. in each case the turbine turned the wind it received 
 
 | | T1 | T2 | T3 | T4 | T5 | T6 |
 |---|---|---|---|---|---|---|
-| offset, all years [°] | -6.1 | -6.4 | +1.2 | -4.9 | -2.4 | +0.5 |
+| vane offset, all years [°] | -6.1 | -6.4 | +1.2 | -4.9 | -2.4 | +0.5 |
 | 5-95 % bootstrap [°] | -11.6 / -3.9 | -14.6 / -3.8 | +0.9 / +1.6 | -14.2 / -2.4 | -2.9 / -2.0 | 0.0 / +0.8 |
 | energy cost in partial load [%] | 0.35 | 0.34 | 0.06 | 0.20 | 0.20 | 0.01 |
+| median vane reading [°] | -0.5 | -0.5 | -1.0 | -0.7 | -0.4 | -0.7 |
+| misalignment where it runs (offset - median vane) [°] | -5.6 | -5.9 | +2.2 | -4.3 | -2.0 | +1.2 |
 
-A lopsided interval (T1, T2, T4) means the power ratio is nearly flat over the observed vane range, so the peak
-is poorly located. These turbines are worth a check with a better reference (spinner anemometer or lidar)
-before anyone corrects a vane offset.
+The vane offset is the vane reading at which the turbine produces most, the setting one would correct. The
+turbine does not run at a vane reading of exactly 0 but around its median, so its misalignment from the
+orientation of maximum power is the offset minus that median. A lopsided interval (T1, T2, T4) means the power
+ratio is nearly flat over the observed vane range, so the peak is poorly located. These turbines are worth a
+check with a better reference (spinner anemometer or lidar) before anyone corrects a vane offset.
+
+**Not the same numbers as in wind-wake-aware-verification.** Its
+[static yaw misalignment](https://github.com/kwwaleszczynski-del/wind-wake-aware-verification#static-yaw-misalignment)
+fits the same cos² curve against the nacelle position relative to the neighbours' nacelles instead of the
+turbine's own vane, with an expected power that includes the wakes, per year. The sign convention is the same
+(the vane reads wind direction minus nacelle position), so per year `misalignment_deg` in
+`results/yaw_misalignment.csv` is directly comparable. For 2017 the two methods agree on T3 (+4.9° here, +4.1°
+there) and T6 (+0.6°, +0.2°), and disagree on T5 (-1.8°, 0.0°) and T1 (-5.4°, +2.4°), where the vane fit is
+poorly determined. Neither is an absolute measurement; a misalignment only one of them finds needs that check
+with a better reference too.
 
 ### 6. Lost energy
 
@@ -139,6 +155,13 @@ falls into the 4,641 turbine-hours of SCADA gaps without any wind data (October 
 analysis leaves unallocated instead of guessing; estimating them would need an external wind source such as
 ERA5. Outside the gaps the two estimates agree within 7 % (Greenbyte 3.3 GWh, here 3.1 GWh of downtime plus
 grid / park stops).
+
+The same farm's lost energy appears with other scopes in two later projects, each compared with Greenbyte on its
+own scope: [wind-om-reliability](https://github.com/kwwaleszczynski-del/wind-om-reliability) prices every stop
+interval of the *status log* 2016-2021 (3.43 GWh, 5 % above Greenbyte where SCADA rows exist), and
+[wind-downtime-availability](https://github.com/kwwaleszczynski-del/wind-downtime-availability) only the logged
+stops of its test years 2020-2021 (1.85-1.96 GWh depending on the wind reference, Greenbyte 2.0 GWh). None of the
+three prices the SCADA gaps behind 2.3 GWh of Greenbyte's 5.6 GWh.
 
 ## Method
 

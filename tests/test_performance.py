@@ -96,3 +96,4 @@ def test_yaw_offset_recovered():
     assert row["offset_deg"] == pytest.approx(6.0, abs=0.5)
     assert row["p05"] <= row["offset_deg"] <= row["p95"] and row["p95"] - row["p05"] < 2.0
     assert row["loss_pct"] == pytest.approx(100 * np.sin(np.deg2rad(6.0)) ** 2, abs=0.2)  # 1 - cos^2(6 deg)
+    assert row["misalignment_deg"] == pytest.approx(row["offset_deg"] - row["median_vane"])
