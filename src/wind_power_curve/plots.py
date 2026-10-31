@@ -180,7 +180,7 @@ def yaw_misalignment(df: pd.DataFrame, yaw: pd.DataFrame, example: int, path: Pa
     ax1.set_xlabel("Nacelle vane angle [°]")
     ax1.set_ylabel("Power / neighbour-based expected")
     ax1.set_title(f"Turbine {example}, all years: peak at {theta:+.1f}°")
-    ax1.legend(loc="lower center")
+    ax1.legend(loc="upper left")  # the peak line ran through a legend at the bottom centre
 
     yy = yaw.reset_index()
     pooled = yy[yy["year"].astype(str) == "all"].set_index("turbine")
@@ -193,7 +193,8 @@ def yaw_misalignment(df: pd.DataFrame, yaw: pd.DataFrame, example: int, path: Pa
         ax2.plot(i, pooled.loc[t, "offset_deg"], "o", color=SERIES[0], ms=6,
                  label="all years, 5-95 % bootstrap" if i == 0 else None)
     ax2.set_xticks(range(len(pooled)), [f"T{t}" for t in pooled.index])
-    ax2.set_ylim(-15, 15)
+    ax2.set_ylim(-17, 16)  # offsets beyond ±15° are drawn at ±15°; keep those markers whole
+    ax2.set_yticks(np.arange(-15, 16, 5))
     ax2.set_ylabel("Estimated static yaw offset [°]")
     ax2.set_title("Offset per turbine")
     ax2.grid(axis="x", visible=False)
