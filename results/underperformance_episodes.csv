@@ -1,4 +1,8 @@
-turbine,start,end,months,mean_index_nb,mean_index_curve_rel,confirmed_by_power_curve
-1,2021-07,2021-08,2,0.9664,1.0002,False
-6,2016-10,2017-01,4,0.9399,0.9951,False
-6,2019-12,2020-01,2,0.9559,1.0045,False
+turbine,start,end,months,winter_months,mean_index_nb,mean_index_curve_rel,confirmed_by_power_curve
+2,2016-05,2016-06,2,0,0.9676,1.0049,False
+2,2018-04,2018-05,2,0,0.9669,1.0059,False
+2,2020-08,2020-09,2,0,0.9650,1.0080,False
+2,2021-07,2021-08,2,0,0.9519,1.0454,False
+5,2021-01,2021-02,2,2,0.9636,1.0046,False
+6,2016-12,2017-01,2,2,0.9364,0.9966,False
+6,2019-12,2020-01,2,2,0.9638,1.0015,False

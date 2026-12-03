@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from conftest import START, empty_status, make_farm
+
 from wind_power_curve import performance as pf
 from wind_power_curve.pipeline import prepare
 from wind_power_curve.power_curve import MM92_CURVE, interpolate
@@ -37,7 +37,7 @@ def scenario():
 
 
 def test_reference_curves_cover_baseline(scenario):
-    df, curves, _ = scenario
+    _df, curves, _ = scenario
     assert set(curves) == {1, 2, 3, 4, 5, 6}
     c = curves[2]
     assert c["power_kw"].is_monotonic_increasing or c["power_kw"].diff().min() > -5
@@ -97,3 +97,69 @@ def test_yaw_offset_recovered():
     assert row["p05"] <= row["offset_deg"] <= row["p95"] and row["p95"] - row["p05"] < 2.0
     assert row["loss_pct"] == pytest.approx(100 * np.sin(np.deg2rad(6.0)) ** 2, abs=0.2)  # 1 - cos^2(6 deg)
     assert row["misalignment_deg"] == pytest.approx(row["offset_deg"] - row["median_vane"])
+
+
+def _monthly(values: dict[int, np.ndarray], start: str = "2016-01") -> pd.DataFrame:
+    """Monthly index frame (turbine, month) with the same values for both indices and plenty of records."""
+    frames = []
+    for turbine, v in values.items():
+        months = pd.period_range(start, periods=len(v), freq="M")
+        idx = pd.MultiIndex.from_product([[turbine], months], names=["turbine", "month"])
+        frames.append(pd.DataFrame({"index_curve": v, "n_curve": 1000, "index_nb": v, "n_nb": 1000}, index=idx))
+    return pd.concat(frames)
+
+
+def test_trend_interval_widened_for_autocorrelation():
+    rng = np.random.default_rng(0)
+    e = np.zeros(72)
+    for i in range(1, 72):
+        e[i] = 0.8 * e[i - 1] + rng.normal(0, 0.01)
+    tr = pf.index_trend(_monthly({1: 1 + e})).loc[1]
+    assert tr["lag1_autocorr"] > 0.5
+    r = tr["lag1_autocorr"]
+    widen = np.sqrt((1 + r) / (1 - r))
+    assert tr["ci_high"] - tr["ci_low"] == pytest.approx(widen * (tr["ci_high_iid"] - tr["ci_low_iid"]))
+
+
+def test_episodes_from_noise_vs_a_real_fault():
+    rng = np.random.default_rng(1)
+    values = {t: 1 + rng.normal(0, 0.02, 96) for t in range(1, 7)}
+    noise = pf.index_noise(_monthly(values), n_sim=2000)
+    assert noise.loc["all", "p_value"] > 0.01  # pure noise: no more episodes than chance
+    assert noise.loc["all", "chance_episodes"] > 0
+    values[1][10:16] = 0.90  # a six-month fault on T1 plus clean months elsewhere
+    values[1][40:46] = 0.90
+    faulty = pf.index_noise(_monthly(values), n_sim=2000)
+    assert faulty.loc[1, "episodes"] >= 2
+
+
+def test_episode_runs_need_consecutive_months():
+    assert pf._episodes(range(8), [True, True, False, True, False, True, True, True]) == [[0, 1], [5, 6, 7]]
+
+
+def test_year_effect_removes_the_season():
+    season = 0.05 * np.sin(np.arange(36) * 2 * np.pi / 12)
+    offset = np.r_[np.zeros(12), np.full(12, 0.01), np.zeros(12)]
+    ye = pf.year_effect(_monthly({t: 1 + season + offset for t in range(1, 4)}))
+    assert ye.loc[2017, "year_effect"] == pytest.approx(0.01)
+    assert ye.loc[2017, "months_above"] == 12
+    assert ye.loc[2016, "year_effect"] == pytest.approx(-0.005)
+
+
+def test_pooled_yaw_interval_carries_the_year_to_year_spread():
+    rng = np.random.default_rng(4)
+    frames = []
+    for year, theta in ((2017, 0.0), (2018, 8.0)):
+        ts = pd.date_range(f"{year}-01-01", periods=60 * 48, freq="30min", tz="UTC")
+        vane = rng.normal(0, 6, len(ts))
+        ratio = np.cos(np.deg2rad(vane - theta)) ** 2 + rng.normal(0, 0.01, len(ts))
+        frames.append(pd.DataFrame({"turbine": 1, "timestamp": ts, "vane": vane, "power_kw": 1000 * ratio,
+                                    "p_ratio": 1000.0, "ws_n": 7.0, "state": "normal"}))
+    df = pd.concat(frames).set_index(["turbine", "timestamp"])
+    yaw = pf.yaw_misalignment(df, min_records=1000, n_boot=200)
+    assert yaw.loc[(1, 2017), "offset_deg"] == pytest.approx(0.0, abs=0.5)
+    assert yaw.loc[(1, 2018), "offset_deg"] == pytest.approx(8.0, abs=0.5)
+    pooled = yaw.loc[(1, "all")]
+    assert pooled["p05"] < 1.0 and pooled["p95"] > 7.0  # resampling whole years spans both of them
+    assert pooled["years_min"] == pytest.approx(0.0, abs=0.5) and pooled["years_max"] == pytest.approx(8.0, abs=0.5)
+    assert pooled["cos2_loss_pct"] == pytest.approx(100 * np.sin(np.deg2rad(pooled["misalignment_deg"])) ** 2)

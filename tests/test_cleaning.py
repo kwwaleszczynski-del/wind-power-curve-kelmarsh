@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from conftest import START, empty_status, make_farm
+
 from wind_power_curve import cleaning
 
 

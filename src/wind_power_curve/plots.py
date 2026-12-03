@@ -11,13 +11,14 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.dates as mdates  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from wind_power_curve.performance import fit_cos2  # noqa: E402
-from wind_power_curve.power_curve import MM92_CURVE, interpolate  # noqa: E402
+from wind_power_curve.cleaning import SIGNAL_CHANGE
+from wind_power_curve.performance import fit_cos2
+from wind_power_curve.power_curve import MM92_CURVE, interpolate
 
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]  # validated categorical order
 SURFACE, INK, INK_2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
@@ -150,9 +151,9 @@ def wind_speed_signal(df: pd.DataFrame, path: Path):
     fig, ax = plt.subplots(figsize=(10, 4))
     for i, turbine in enumerate(weekly.columns):
         ax.plot(weekly.index, weekly[turbine], color=SERIES[i % len(SERIES)], lw=1.6, label=f"T{turbine}")
-    change = pd.Timestamp("2018-04-09", tz="UTC")
+    change = SIGNAL_CHANGE
     ax.axvline(change, color=MUTED, lw=1.0)
-    ax.annotate("signal definition changes\n(week of 9 April 2018)", xy=(change, 1.005), xytext=(8, 0),
+    ax.annotate(f"signal definition changes\n(week of {change.day} {change:%B %Y})", xy=(change, 1.005), xytext=(8, 0),
                 textcoords="offset points", color=INK_2, va="bottom")
     ax.set_ylabel("SCADA wind speed / mean of anemometers")
     ax.set_title("The SCADA wind speed stops being the mean of the two anemometers")
@@ -191,7 +192,7 @@ def yaw_misalignment(df: pd.DataFrame, yaw: pd.DataFrame, example: int, path: Pa
         ax2.plot(np.full(len(ys), i + 0.18), ys, "o", color=CONTEXT, ms=4, label="single year" if i == 0 else None)
         ax2.vlines(i, max(pooled.loc[t, "p05"], -15), min(pooled.loc[t, "p95"], 15), color=SERIES[0], lw=2)
         ax2.plot(i, pooled.loc[t, "offset_deg"], "o", color=SERIES[0], ms=6,
-                 label="all years, 5-95 % bootstrap" if i == 0 else None)
+                 label="all years, 5-95 % (resampling years and days)" if i == 0 else None)
     ax2.set_xticks(range(len(pooled)), [f"T{t}" for t in pooled.index])
     ax2.set_ylim(-17, 16)  # offsets beyond ±15° are drawn at ±15°; keep those markers whole
     ax2.set_yticks(np.arange(-15, 16, 5))

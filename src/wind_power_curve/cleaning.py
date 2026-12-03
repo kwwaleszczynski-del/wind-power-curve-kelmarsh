@@ -26,6 +26,7 @@ STEP = pd.Timedelta("10min")
 GRID_CATEGORIES = {"Out of Electrical Specification", "Requested Shutdown"}
 DERATE_PATTERN = r"P red|externally reduced|[Rr]educed power|[Pp]ower reduction|[Pp]ower limit"
 STATES = ["pre_cod", "missing", "sensor", "stop_grid", "stop", "curtailed", "icing", "normal"]
+SIGNAL_CHANGE = pd.Timestamp("2018-04-09", tz="UTC")  # week the SCADA wind speed changes definition
 
 
 def event_mask(timestamps: pd.DatetimeIndex, starts, ends) -> np.ndarray:
@@ -66,10 +67,27 @@ def consistent_wind_speed(df: pd.DataFrame) -> pd.Series:
     """Mean of the two nacelle anemometers where both report, otherwise the SCADA wind speed.
 
     Until April 2018 the SCADA "Wind speed" signal equals the mean of sensors 1 and 2; from the week of
-    9 April 2018 it follows the lower-reading sensor 2 instead, which reads 2-8 % below the mean. Rebuilding the
-    mean keeps the wind speed definition the same over the whole period.
+    9 April 2018 (``SIGNAL_CHANGE``) it follows the lower-reading sensor 2 instead, so it sits below that mean by a
+    turbine-specific amount (``signal_table``). Rebuilding the mean keeps the wind speed definition the same over
+    the whole period.
     """
     return df[["ws1", "ws2"]].mean(axis=1, skipna=False).fillna(df["ws"])
+
+
+def signal_table(df: pd.DataFrame, min_power_kw: float = 100.0) -> pd.DataFrame:
+    """Per turbine: SCADA wind speed / mean of the two anemometers before and after ``SIGNAL_CHANGE`` (median), and
+    the median ratio of sensor 1 to sensor 2 per year. Records above ``min_power_kw`` only (turbine running)."""
+    d = df[df["power_kw"] > min_power_kw]
+    ts = d.index.get_level_values("timestamp")
+    ratio = d["ws_scada"] / d[["ws1", "ws2"]].mean(axis=1, skipna=False)
+    turbine = d.index.get_level_values("turbine")
+    after = ts >= SIGNAL_CHANGE
+    out = pd.DataFrame({"scada_over_mean_before": ratio[~after].groupby(turbine[~after]).median(),
+                        "scada_over_mean_after": ratio[after].groupby(turbine[after]).median()})
+    s12 = (d["ws1"] / d["ws2"]).groupby([turbine, ts.year]).median().unstack()
+    out = out.join(s12.rename(columns=lambda y: f"s1_over_s2_{y}").dropna(axis=1, how="all"))
+    out.index.name = "turbine"
+    return out
 
 
 def frozen(series: pd.Series, n: int = 3) -> pd.Series:
@@ -98,7 +116,7 @@ def pitched_out(df: pd.DataFrame, ws_col: str = "ws") -> pd.Series:
     The SCADA "Turbine Power setpoint" is not used: it follows the available power, it is not a limit.
     """
     pitched = pd.Series(False, index=df.index)
-    for _, idx in df.groupby(level="turbine").indices.items():
+    for idx in df.groupby(level="turbine").indices.values():
         d = df.iloc[idx]
         b = np.floor(d[ws_col] / 0.5 + 0.5) * 0.5
         med_pitch = d["pitch"].groupby(b).transform("median")
@@ -132,7 +150,7 @@ def classify(scada: pd.DataFrame, status: pd.DataFrame, cod: pd.Timestamp, ws_co
     # icing: compare with each turbine's own warm-weather curve
     flags["icing"] = False
     warm = state.eq("normal") & (scada["temp_c"] > 5)
-    for turbine, idx in scada.groupby(level="turbine").indices.items():
+    for idx in scada.groupby(level="turbine").indices.values():
         sel_warm = warm.iloc[idx]
         curve = typical_curve(ws.iloc[idx][sel_warm], p.iloc[idx][sel_warm])
         expected = np.interp(ws.iloc[idx], curve.index, curve.values, left=0.0, right=curve.values[-1])

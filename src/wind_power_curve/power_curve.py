@@ -17,8 +17,16 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from res_asset_kpi.wind import (BIN_WIDTH, RHO_0, aep_rayleigh, air_density, bin_power_curve,  # noqa: F401
-                                database_complete, normalise_wind_speed, standard_pressure)
+from res_asset_kpi.wind import (  # noqa: F401
+    BIN_WIDTH,
+    RHO_0,
+    aep_rayleigh,
+    air_density,
+    bin_power_curve,
+    database_complete,
+    normalise_wind_speed,
+    standard_pressure,
+)
 from res_asset_kpi.wind import curve_power as interpolate  # noqa: F401
 
 # Senvion MM92 (2050 kW) catalogue power curve at 1.225 kg/m3, kW, 1 m/s steps.
